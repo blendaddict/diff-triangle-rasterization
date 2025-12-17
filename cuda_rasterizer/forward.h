@@ -80,6 +80,8 @@
 		 const int* num_points_per_triangle,
 		 const int* cumsum_of_points_per_triangle,
 		 const float* features,
+		 const float* spec_gate,
+		 const float* roughness,
 		 const float4* conic_opacity,
 		 const float* depths,
 		 const float2* phi_center,

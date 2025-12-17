@@ -35,6 +35,8 @@ RasterizetrianglesCUDA(
 	const torch::Tensor& cumsum_of_points_per_triangle,
     const torch::Tensor& colors,
     const torch::Tensor& opacity,
+	const torch::Tensor& spec_gate,
+	const torch::Tensor& roughness,
 	torch::Tensor& scaling,
 	torch::Tensor& density_factor,
 	const torch::Tensor& viewmatrix,
@@ -50,15 +52,17 @@ RasterizetrianglesCUDA(
 	const bool prefiltered,
 	const bool debug);
 
-std::tuple<torch::Tensor, torch::Tensor, torch::Tensor, torch::Tensor, torch::Tensor, torch::Tensor>
+std::tuple<torch::Tensor, torch::Tensor, torch::Tensor, torch::Tensor, torch::Tensor, torch::Tensor, torch::Tensor, torch::Tensor>
  RasterizetrianglesBackwardCUDA(
  	const torch::Tensor& background,
 	const torch::Tensor& triangles_points,
-	const torch::Tensor& sigma,
+    const torch::Tensor& sigma,
 	const torch::Tensor& num_points_per_triangle,
 	const torch::Tensor& cumsum_of_points_per_triangle,
 	const torch::Tensor& radii,
     const torch::Tensor& colors,
+	const torch::Tensor& spec_gate,
+	const torch::Tensor& roughness,
 	const torch::Tensor& viewmatrix,
     const torch::Tensor& projmatrix,
 	const int number_of_points,

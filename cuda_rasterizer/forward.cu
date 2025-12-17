@@ -427,7 +427,7 @@
  // and rasterizing data.
  template <uint32_t CHANNELS>
  __global__ void __launch_bounds__(BLOCK_X * BLOCK_Y)
- renderCUDA(
+renderCUDA(
 	 const uint2* __restrict__ ranges,
 	 const uint32_t* __restrict__ point_list,
 	 int W, int H,
@@ -438,6 +438,8 @@
 	 const int* __restrict__ num_points_per_triangle,
 	 const int* __restrict__ cumsum_of_points_per_triangle,
 	 const float* __restrict__ features,
+	 const float* __restrict__ spec_gate,
+	 const float* __restrict__ roughness,
 	 const float4* __restrict__ conic_opacity,
 	 const float* __restrict__ depths,
 	 const float2* __restrict__ phi_center,
@@ -498,6 +500,8 @@
 	 float distortion = {0};
 	 float median_depth = {0};
 	 float median_contributor = {-1};
+	 float S_accum = {0};
+	 float R_accum = {0};
  
 	 // Iterate over batches until all done or range is complete
 	 for (int i = 0; i < rounds; i++, toDo -= BLOCK_SIZE)
@@ -594,6 +598,9 @@
 
 			 for (int ch = 0; ch < CHANNELS; ch++)
 				 C[ch] += features[j_id * CHANNELS + ch] * alpha * T;
+
+			 S_accum += spec_gate[j_id] * blending_weight;
+			 R_accum += roughness[j_id] * blending_weight;
  
 			 T = test_T;
  
@@ -621,8 +628,10 @@
 		for (int ch=0; ch<3; ch++) out_others[pix_id + (NORMAL_OFFSET+ch) * H * W] = N[ch];
 		out_others[pix_id + MIDDEPTH_OFFSET * H * W] = median_depth;
 		out_others[pix_id + DISTORTION_OFFSET * H * W] = distortion;
+		out_others[pix_id + SPEC_OFFSET * H * W] = S_accum;
+		out_others[pix_id + ROUGH_OFFSET * H * W] = R_accum;
 	 }
- }
+}
  
  void FORWARD::render(
 	 const dim3 grid, dim3 block,
@@ -636,6 +645,8 @@
 	 const int* num_points_per_triangle,
 	 const int* cumsum_of_points_per_triangle,
 	 const float* colors,
+	 const float* spec_gate,
+	 const float* roughness,
 	 const float4* conic_opacity,
 	 const float* depths,
 	 const float2* phi_center,
@@ -657,6 +668,8 @@
 		 num_points_per_triangle,
 		 cumsum_of_points_per_triangle,
 		 colors,
+		 spec_gate,
+		 roughness,
 		 conic_opacity,
 		 depths,
 		 phi_center,

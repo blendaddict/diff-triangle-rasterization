@@ -229,6 +229,8 @@
 	 const int total_nb_points,
 	 const float* shs,
 	 const float* colors_precomp,
+	 const float* spec_gate,
+	 const float* roughness,
 	 const float* opacities,
 	 float* scaling,
 	 float* density_factor,
@@ -369,6 +371,8 @@
 		 num_points_per_triangle,
 		 cumsum_of_points_per_triangle,
 		 feature_ptr,
+		 spec_gate,
+		 roughness,
 		 geomState.conic_opacity,
 		 geomState.depths,
 		 geomState.phi_center,
@@ -395,6 +399,8 @@
 	 const int total_nb_points,
 	 const float* shs,
 	 const float* colors_precomp,
+	 const float* spec_gate,
+	 const float* roughness,
 	 const float* viewmatrix,
 	 const float* projmatrix,
 	 const float* campos,
@@ -416,6 +422,8 @@
 	 float* dL_dconic,
 	 float* dL_dopacity,
 	 float* dL_dcolor,
+	 float* dL_dspec_gate,
+	 float* dL_droughness,
 	 float* dL_dsh,
 	 float* dL_dsigma_factor,
 	 bool debug)
@@ -456,6 +464,8 @@
 		 geomState.means2D,
 		 geomState.phi_center,
 		 color_ptr,
+		 spec_gate,
+		 roughness,
 		 imgState.accum_alpha,
 		 imgState.n_contrib,
 		 dL_dpix,
@@ -468,6 +478,8 @@
 		 dL_dopacity,
 		 dL_dnormal3D,
 		 dL_dcolor,
+		 dL_dspec_gate,
+		 dL_droughness,
 		 dL_dsigma_factor), debug)
  
 	 // Take care of the rest of preprocessing. Was the precomputed covariance

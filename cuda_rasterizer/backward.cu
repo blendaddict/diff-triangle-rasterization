@@ -455,6 +455,8 @@
 	 const float2* __restrict__ means2D,
 	 const float2* __restrict__ phi_center,
 	 const float* __restrict__ colors,
+	 const float* __restrict__ spec_gate,
+	 const float* __restrict__ roughness,
 	 const float* __restrict__ final_Ts,
 	 const uint32_t* __restrict__ n_contrib,
 	 const float* __restrict__ dL_dpixels,
@@ -467,6 +469,8 @@
 	 float* __restrict__ dL_dopacity,
 	 float* __restrict__ dL_dnormal3D,
 	 float* __restrict__ dL_dcolors,
+	 float* __restrict__ dL_dspec_gate,
+	 float* __restrict__ dL_droughness,
 	 float* __restrict__ dL_dsigma_factor)
  {
 	 // We rasterize again. Compute necessary block info.
@@ -636,6 +640,10 @@
 			 // pair).
 			 float dL_dalpha = 0.0f;
 			 const int global_id = collected_id[j];
+			 const float gspec = dL_depths[SPEC_OFFSET * H * W + pix_id];
+			 atomicAdd(&(dL_dspec_gate[global_id]), gspec * dchannel_dcolor);
+			 const float grough = dL_depths[ROUGH_OFFSET * H * W + pix_id];
+			 atomicAdd(&(dL_droughness[global_id]), grough * dchannel_dcolor);
 			 for (int ch = 0; ch < C; ch++)
 			 {
 				 const float c = collected_colors[ch * BLOCK_SIZE + j];
@@ -806,6 +814,8 @@
 	 const float2* means2D,
 	 const float2* phi_center,
 	 const float* colors,
+	 const float* spec_gate,
+	 const float* roughness,
 	 const float* final_Ts,
 	 const uint32_t* n_contrib,
 	 const float* dL_dpixels,
@@ -818,8 +828,10 @@
 	 float* dL_dopacity,
 	 float* dL_dnormal3D,
 	 float* dL_dcolors,
+	 float* dL_dspec_gate,
+	 float* dL_droughness,
 	 float* dL_dsigma_factor)
- {
+{
 	 renderCUDA<NUM_CHANNELS> << <grid, block >> >(
 		 ranges,
 		 point_list,
@@ -835,6 +847,8 @@
 		 means2D,
 		 phi_center,
 		 colors,
+		 spec_gate,
+		 roughness,
 		 final_Ts,
 		 n_contrib,
 		 dL_dpixels,
@@ -847,6 +861,8 @@
 		 dL_dopacity,
 		 dL_dnormal3D,
 		 dL_dcolors,
+		 dL_dspec_gate,
+		 dL_droughness,
 		 dL_dsigma_factor
 		 );
- }
+}

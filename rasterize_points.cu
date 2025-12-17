@@ -54,6 +54,8 @@ RasterizetrianglesCUDA(
 	const torch::Tensor& cumsum_of_points_per_triangle,
     const torch::Tensor& colors,
     const torch::Tensor& opacity,
+	const torch::Tensor& spec_gate,
+	const torch::Tensor& roughness,
 	torch::Tensor& scaling,
 	torch::Tensor& density_factor,
 	const torch::Tensor& viewmatrix,
@@ -89,7 +91,7 @@ RasterizetrianglesCUDA(
   std::function<char*(size_t)> binningFunc = resizeFunctional(binningBuffer);
   std::function<char*(size_t)> imgFunc = resizeFunctional(imgBuffer);
 
-  torch::Tensor out_others = torch::full({3+3+1, H, W}, 0.0, float_opts);
+  torch::Tensor out_others = torch::full({3+3+1+2, H, W}, 0.0, float_opts);
   torch::Tensor max_blending = torch::full({P}, 0.0, float_opts);
 
 
@@ -119,6 +121,8 @@ RasterizetrianglesCUDA(
 		total_nb_points,
 		sh.contiguous().data_ptr<float>(),
 		colors.contiguous().data_ptr<float>(), 
+		spec_gate.contiguous().data_ptr<float>(),
+		roughness.contiguous().data_ptr<float>(),
 		opacity.contiguous().data_ptr<float>(), 
 		scaling.contiguous().data_ptr<float>(), 
 		density_factor.contiguous().data_ptr<float>(), 
@@ -137,15 +141,17 @@ RasterizetrianglesCUDA(
   return std::make_tuple(rendered, out_color, out_others, radii, geomBuffer, binningBuffer, imgBuffer, scaling, density_factor, max_blending);
 }
 
-std::tuple<torch::Tensor, torch::Tensor, torch::Tensor, torch::Tensor, torch::Tensor, torch::Tensor>
- RasterizetrianglesBackwardCUDA(
- 	const torch::Tensor& background,
+std::tuple<torch::Tensor, torch::Tensor, torch::Tensor, torch::Tensor, torch::Tensor, torch::Tensor, torch::Tensor, torch::Tensor>
+RasterizetrianglesBackwardCUDA(
+	const torch::Tensor& background,
 	const torch::Tensor& triangles_points,
     const torch::Tensor& sigma,
 	const torch::Tensor& num_points_per_triangle,
 	const torch::Tensor& cumsum_of_points_per_triangle,
 	const torch::Tensor& radii,
     const torch::Tensor& colors,
+	const torch::Tensor& spec_gate,
+	const torch::Tensor& roughness,
 	const torch::Tensor& viewmatrix,
     const torch::Tensor& projmatrix,
 	const int number_of_points,
@@ -182,6 +188,8 @@ std::tuple<torch::Tensor, torch::Tensor, torch::Tensor, torch::Tensor, torch::Te
   torch::Tensor dL_dcolors = torch::zeros({P, NUM_CHANNELS}, triangles_points.options());
   torch::Tensor dL_dconic = torch::zeros({P, 2, 2}, triangles_points.options());
   torch::Tensor dL_dopacity = torch::zeros({P, 1}, triangles_points.options());
+  torch::Tensor dL_dspec_gate = torch::zeros({P, 1}, triangles_points.options());
+  torch::Tensor dL_droughness = torch::zeros({P, 1}, triangles_points.options());
   torch::Tensor dL_dsh = torch::zeros({P, M, 3}, triangles_points.options());
 
   torch::Tensor dL_dmeans3D = torch::zeros({P, 3}, triangles_points.options());
@@ -204,6 +212,8 @@ std::tuple<torch::Tensor, torch::Tensor, torch::Tensor, torch::Tensor, torch::Te
 	  total_nb_points,
 	  sh.contiguous().data_ptr<float>(),
 	  colors.contiguous().data_ptr<float>(),
+	  spec_gate.contiguous().data_ptr<float>(),
+	  roughness.contiguous().data_ptr<float>(),
 	  viewmatrix.contiguous().data_ptr<float>(),
 	  projmatrix.contiguous().data_ptr<float>(),
 	  campos.contiguous().data_ptr<float>(),
@@ -226,12 +236,14 @@ std::tuple<torch::Tensor, torch::Tensor, torch::Tensor, torch::Tensor, torch::Te
 	  dL_dconic.contiguous().data_ptr<float>(),  
 	  dL_dopacity.contiguous().data_ptr<float>(),
 	  dL_dcolors.contiguous().data_ptr<float>(),
+	  dL_dspec_gate.contiguous().data_ptr<float>(),
+	  dL_droughness.contiguous().data_ptr<float>(),
 	  dL_dsh.contiguous().data_ptr<float>(),
 	  dL_dsigma_factor.contiguous().data_ptr<float>(),
 	  debug);
   }
 
-  return std::make_tuple(dL_dtriangle, dL_dsigma, dL_dcolors, dL_dopacity, dL_dsh, dL_dmeans2D);
+  return std::make_tuple(dL_dtriangle, dL_dsigma, dL_dcolors, dL_dopacity, dL_dsh, dL_dmeans2D, dL_dspec_gate, dL_droughness);
 }
 
 torch::Tensor markVisible(

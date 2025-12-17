@@ -38,6 +38,8 @@ def rasterize_triangles(
     sh,
     colors_precomp,
     opacities,
+    spec_gate,
+    roughness,
     means2D,
     scaling,
     density_factor,
@@ -52,6 +54,8 @@ def rasterize_triangles(
         sh,
         colors_precomp,
         opacities,
+        spec_gate,
+        roughness,
         means2D,
         scaling,
         density_factor,
@@ -70,6 +74,8 @@ class _RasterizeTriangles(torch.autograd.Function):
         sh,
         colors_precomp,
         opacities,
+        spec_gate,
+        roughness,
         means2D,
         scaling,
         density_factor,
@@ -85,6 +91,8 @@ class _RasterizeTriangles(torch.autograd.Function):
             cumsum_of_points_per_triangle,
             colors_precomp,
             opacities,
+            spec_gate,
+            roughness,
             scaling,
             density_factor,
             raster_settings.viewmatrix,
@@ -117,7 +125,7 @@ class _RasterizeTriangles(torch.autograd.Function):
         ctx.raster_settings = raster_settings
         ctx.num_rendered = num_rendered
         ctx.number_of_points = number_of_points
-        ctx.save_for_backward(triangles_points, sigma, num_points_per_triangle, cumsum_of_points_per_triangle, colors_precomp, radii, sh, geomBuffer, binningBuffer, imgBuffer)
+        ctx.save_for_backward(triangles_points, sigma, num_points_per_triangle, cumsum_of_points_per_triangle, colors_precomp, spec_gate, roughness, radii, sh, geomBuffer, binningBuffer, imgBuffer)
         return color, radii, scaling, density_factor, depth, max_blending
 
     @staticmethod
@@ -127,7 +135,7 @@ class _RasterizeTriangles(torch.autograd.Function):
         num_rendered = ctx.num_rendered
         raster_settings = ctx.raster_settings
         number_of_points = ctx.number_of_points
-        triangles_points, sigma, num_points_per_triangle, cumsum_of_points_per_triangle, colors_precomp, radii, sh, geomBuffer, binningBuffer, imgBuffer = ctx.saved_tensors
+        triangles_points, sigma, num_points_per_triangle, cumsum_of_points_per_triangle, colors_precomp, spec_gate, roughness, radii, sh, geomBuffer, binningBuffer, imgBuffer = ctx.saved_tensors
 
         # Restructure args as C++ method expects them
         args = (raster_settings.bg,
@@ -137,6 +145,8 @@ class _RasterizeTriangles(torch.autograd.Function):
                 cumsum_of_points_per_triangle,
                 radii, 
                 colors_precomp, 
+                spec_gate,
+                roughness,
                 raster_settings.viewmatrix, 
                 raster_settings.projmatrix, 
                 number_of_points,
@@ -157,13 +167,13 @@ class _RasterizeTriangles(torch.autograd.Function):
         if raster_settings.debug:
             cpu_args = cpu_deep_copy_tuple(args) # Copy them before they can be corrupted
             try:
-                grad_triangles, grad_sigma, grad_colors_precomp, grad_opacities, grad_sh, grad_means2D = _C.rasterize_triangles_backward(*args)
+                grad_triangles, grad_sigma, grad_colors_precomp, grad_opacities, grad_sh, grad_means2D, grad_spec_gate, grad_roughness = _C.rasterize_triangles_backward(*args)
             except Exception as ex:
                 torch.save(cpu_args, "snapshot_bw.dump")
                 print("\nAn error occured in backward. Writing snapshot_bw.dump for debugging.\n")
                 raise ex
         else:
-             grad_triangles, grad_sigma, grad_colors_precomp, grad_opacities, grad_sh, grad_means2D = _C.rasterize_triangles_backward(*args)
+             grad_triangles, grad_sigma, grad_colors_precomp, grad_opacities, grad_sh, grad_means2D, grad_spec_gate, grad_roughness = _C.rasterize_triangles_backward(*args)
 
 
         #print(torch.max(torch.abs(grad_triangles)), torch.min(torch.abs(grad_triangles)))
@@ -183,8 +193,8 @@ class _RasterizeTriangles(torch.autograd.Function):
             grad_colors_precomp,
             grad_opacities,
             grad_means2D,
-            None,
-            None,
+            grad_spec_gate,
+            grad_roughness,
             None
         )
 
@@ -220,7 +230,7 @@ class TriangleRasterizer(nn.Module):
             
         return visible
 
-    def forward(self, triangles_points, sigma, num_points_per_triangle, cumsum_of_points_per_triangle, number_of_points, opacities, means2D, scaling, density_factor,  shs = None, colors_precomp = None):
+    def forward(self, triangles_points, sigma, num_points_per_triangle, cumsum_of_points_per_triangle, number_of_points, opacities, means2D, scaling, density_factor, shs = None, colors_precomp = None, spec_gate = None, roughness = None):
         
         raster_settings = self.raster_settings
 
@@ -231,6 +241,10 @@ class TriangleRasterizer(nn.Module):
             shs = torch.Tensor([])
         if colors_precomp is None:
             colors_precomp = torch.Tensor([])
+        if spec_gate is None:
+            spec_gate = torch.zeros((number_of_points, 1), device=triangles_points.device, dtype=triangles_points.dtype)
+        if roughness is None:
+            roughness = torch.zeros((number_of_points, 1), device=triangles_points.device, dtype=triangles_points.dtype)
 
         # Invoke C++/CUDA rasterization routine
         return rasterize_triangles(
@@ -242,6 +256,8 @@ class TriangleRasterizer(nn.Module):
             shs,
             colors_precomp,
             opacities,
+            spec_gate,
+            roughness,
             means2D,
             scaling,
             density_factor,
